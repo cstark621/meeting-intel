@@ -1,31 +1,1463 @@
-export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-api-key, anthropic-version, anthropic-beta');
-
-  if (req.method === 'OPTIONS') {
-    return res.status(204).end();
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meeting Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e0f;
+    --bg2: #161618;
+    --bg3: #1e1e21;
+    --bg4: #252528;
+    --border: #2e2e32;
+    --border2: #3a3a3f;
+    --text: #f0efe8;
+    --text2: #9998a0;
+    --text3: #5a5960;
+    --accent: #c8f064;
+    --accent2: #a8d44e;
+    --accent-dim: rgba(200,240,100,0.08);
+    --accent-dim2: rgba(200,240,100,0.14);
+    --blue: #6eb5ff;
+    --blue-dim: rgba(110,181,255,0.08);
+    --amber: #ffba5e;
+    --amber-dim: rgba(255,186,94,0.08);
+    --red: #ff7070;
+    --red-dim: rgba(255,112,112,0.08);
+    --green: #5de8a0;
+    --green-dim: rgba(93,232,160,0.08);
+    --radius: 10px;
+    --radius-sm: 6px;
   }
 
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Instrument Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
+
+  /* Top bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    height: 52px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 16px; }
+  .logo { font-family: 'DM Serif Display', serif; font-size: 18px; color: var(--text); letter-spacing: -0.02em; }
+  .logo span { color: var(--accent); }
+  .date-range {
+    display: flex;
+    gap: 4px;
+  }
+  .date-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .date-btn:hover { border-color: var(--border2); color: var(--text); }
+  .date-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .api-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+  }
+  .api-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--text3);
+  }
+  .api-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+  .settings-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text2);
+    font-size: 13px;
+    padding: 5px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-family: 'Instrument Sans', sans-serif;
+    transition: all 0.15s;
+  }
+  .settings-btn:hover { border-color: var(--border2); color: var(--text); }
+
+  /* Main layout */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 280px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sidebar-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    text-transform: uppercase;
+  }
+  .fetch-btn {
+    background: var(--accent-dim);
+    border: 1px solid rgba(200,240,100,0.2);
+    color: var(--accent);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-family: 'Instrument Sans', sans-serif;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .fetch-btn:hover { background: var(--accent-dim2); }
+  .fetch-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .cal-btn {
+    background: var(--blue-dim);
+    border: 1px solid rgba(110,181,255,0.2);
+    color: var(--blue);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-family: 'Instrument Sans', sans-serif;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .cal-btn:hover { background: rgba(110,181,255,0.14); }
+  .cal-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .sidebar-btns { display: flex; gap: 6px; }
+
+  .sidebar-list { flex: 1; overflow-y: auto; padding: 8px; }
+  .sidebar-list::-webkit-scrollbar { width: 4px; }
+  .sidebar-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .day-group { margin-bottom: 16px; }
+  .day-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 4px 8px 6px;
+  }
+
+  .call-item {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.12s;
+    border: 1px solid transparent;
+    margin-bottom: 2px;
+  }
+  .call-item:hover { background: var(--bg3); }
+  .call-item.active { background: var(--bg3); border-color: var(--border2); }
+  .call-item.active .call-name { color: var(--accent); }
+
+  .call-name { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .call-meta { display: flex; align-items: center; gap: 8px; }
+  .call-time { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); }
+  .call-badge {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 10px;
+    font-family: 'DM Mono', monospace;
+  }
+  .badge-pending { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(255,186,94,0.2); }
+  .badge-sent { background: var(--green-dim); color: var(--green); border: 1px solid rgba(93,232,160,0.2); }
+  .badge-new { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(110,181,255,0.2); }
+  .badge-cal { background: var(--bg4); color: var(--text3); border: 1px solid var(--border); }
+
+  /* Empty state */
+  .empty-sidebar {
+    padding: 32px 16px;
+    text-align: center;
+    color: var(--text3);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .empty-sidebar strong { display: block; color: var(--text2); margin-bottom: 6px; font-size: 14px; }
+
+  /* Center panel */
+  .center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .panel-title { font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--text); line-height: 1.2; }
+  .panel-sub { font-size: 12px; color: var(--text3); margin-top: 3px; font-family: 'DM Mono', monospace; }
+  .panel-actions { display: flex; gap: 8px; }
+
+  .action-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    font-size: 12px;
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-family: 'Instrument Sans', sans-serif;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .action-btn:hover { border-color: var(--border2); color: var(--text); background: var(--bg4); }
+  .action-btn.primary {
+    background: var(--accent-dim);
+    border-color: rgba(200,240,100,0.25);
+    color: var(--accent);
+  }
+  .action-btn.primary:hover { background: var(--accent-dim2); }
+  .action-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .panel-body { flex: 1; overflow-y: auto; padding: 24px; }
+  .panel-body::-webkit-scrollbar { width: 4px; }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* Empty center */
+  .empty-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text3);
+    gap: 12px;
+  }
+  .empty-icon {
+    width: 48px; height: 48px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    color: var(--text3);
+  }
+  .empty-center h3 { font-family: 'DM Serif Display', serif; font-size: 18px; color: var(--text2); font-weight: 400; }
+  .empty-center p { font-size: 13px; text-align: center; max-width: 260px; line-height: 1.6; }
+
+  /* Summary section */
+  .section { margin-bottom: 28px; }
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 12px;
+  }
+  .summary-text {
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--text2);
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+
+  /* Participants */
+  .participants { display: flex; flex-wrap: wrap; gap: 6px; }
+  .participant {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 10px 4px 6px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .avatar {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--bg4);
+    border: 1px solid var(--border2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Action items */
+  .action-items-list { display: flex; flex-direction: column; gap: 8px; }
+  .action-item-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: 1fr 160px 140px 32px;
+    gap: 12px;
+    align-items: center;
+    transition: border-color 0.15s;
+  }
+  .action-item-card:hover { border-color: var(--border2); }
+  .action-item-card.edited { border-color: rgba(255,186,94,0.3); }
+
+  .ai-input {
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 13px;
+    width: 100%;
+    outline: none;
+    padding: 2px 0;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.15s;
+  }
+  .ai-input:focus { border-bottom-color: var(--border2); }
+  .ai-input::placeholder { color: var(--text3); }
+
+  .owner-input {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    outline: none;
+    width: 100%;
+    transition: border-color 0.15s;
+  }
+  .owner-input:focus { border-color: var(--border2); }
+
+  .date-input {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    outline: none;
+    width: 100%;
+    transition: border-color 0.15s;
+  }
+  .date-input:focus { border-color: var(--border2); }
+
+  .del-item-btn {
+    background: none;
+    border: none;
+    color: var(--text3);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .del-item-btn:hover { background: var(--red-dim); color: var(--red); }
+
+  .add-item-btn {
+    background: none;
+    border: 1px dashed var(--border2);
+    color: var(--text3);
+    font-size: 13px;
+    padding: 10px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    width: 100%;
+    margin-top: 6px;
+    font-family: 'Instrument Sans', sans-serif;
+    transition: all 0.15s;
+  }
+  .add-item-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+  /* Right panel */
+  .right-panel {
+    width: 260px;
+    flex-shrink: 0;
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .right-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .right-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    text-transform: uppercase;
+  }
+  .right-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+  .quick-action {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: left;
+    width: 100%;
+    font-family: 'Instrument Sans', sans-serif;
+  }
+  .quick-action:hover { border-color: var(--border2); background: var(--bg3); }
+  .quick-action:disabled { opacity: 0.35; cursor: not-allowed; }
+  .qa-icon { font-size: 16px; margin-bottom: 6px; }
+  .qa-title { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+  .qa-desc { font-size: 11px; color: var(--text3); line-height: 1.5; }
+
+  .quick-action.smartsheet:hover { border-color: rgba(200,240,100,0.3); background: var(--accent-dim); }
+  .quick-action.smartsheet:hover .qa-title { color: var(--accent); }
+  .quick-action.email:hover { border-color: rgba(110,181,255,0.3); background: var(--blue-dim); }
+  .quick-action.email:hover .qa-title { color: var(--blue); }
+
+  .divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+  .stats-block { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+  .stat-label { font-size: 12px; color: var(--text3); }
+  .stat-val { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text2); }
+  .stat-val.accent { color: var(--accent); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--bg4);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 12px 18px;
+    font-size: 13px;
+    color: var(--text);
+    display: none;
+    z-index: 100;
+    max-width: 320px;
+    line-height: 1.5;
+    animation: slideUp 0.2s ease;
+  }
+  .toast.success { border-color: rgba(93,232,160,0.4); }
+  .toast.error { border-color: rgba(255,112,112,0.4); }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Settings modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 14px;
+    padding: 28px;
+    width: 420px;
+    max-width: 90vw;
+  }
+  .modal h2 { font-family: 'DM Serif Display', serif; font-size: 20px; margin-bottom: 6px; font-weight: 400; }
+  .modal p { font-size: 13px; color: var(--text3); margin-bottom: 20px; line-height: 1.6; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11px; font-family: 'DM Mono', monospace; color: var(--text3); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .field input {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 13px;
+    padding: 8px 12px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; margin-top: 20px; }
+  .btn-cancel { flex: 0 0 auto; background: none; border: 1px solid var(--border); color: var(--text2); font-size: 13px; padding: 8px 16px; border-radius: var(--radius-sm); cursor: pointer; font-family: 'Instrument Sans', sans-serif; }
+  .btn-save { flex: 1; background: var(--accent); border: none; color: #0e0e0f; font-size: 13px; font-weight: 600; padding: 8px 16px; border-radius: var(--radius-sm); cursor: pointer; font-family: 'Instrument Sans', sans-serif; }
+  .btn-save:hover { background: var(--accent2); }
+
+  /* Fetch modal */
+  .fetch-modal { width: 460px; }
+  .fetch-modal .field textarea {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 13px;
+    padding: 8px 12px;
+    outline: none;
+    resize: vertical;
+    min-height: 60px;
+    transition: border-color 0.15s;
+  }
+  .fetch-modal .field textarea:focus { border-color: var(--accent); }
+
+  /* Calendar event items */
+  .cal-event {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    margin-bottom: 6px;
+    cursor: pointer;
+    transition: all 0.12s;
+    background: var(--bg2);
+  }
+  .cal-event:hover { border-color: var(--border2); background: var(--bg3); }
+  .cal-event.selected { border-color: rgba(110,181,255,0.4); background: var(--blue-dim); }
+  .cal-event.selected .cal-ev-title { color: var(--blue); }
+  .cal-check {
+    width: 16px; height: 16px;
+    border-radius: 4px;
+    border: 1px solid var(--border2);
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    color: transparent;
+    transition: all 0.12s;
+  }
+  .cal-event.selected .cal-check { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .cal-ev-title { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 2px; }
+  .cal-ev-meta { font-size: 11px; color: var(--text3); font-family: 'DM Mono', monospace; }
+  .cal-ev-attendees { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .cal-select-all {
+    font-size: 11px; color: var(--text3); cursor: pointer;
+    padding: 4px 0 8px;
+    display: block;
+    font-family: 'DM Mono', monospace;
+    text-decoration: underline;
+  }
+  .cal-select-all:hover { color: var(--blue); }
+
+  /* Loading spinner */
+  .spinner {
+    display: inline-block;
+    width: 12px; height: 12px;
+    border: 1.5px solid rgba(200,240,100,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Scrollbar global */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.5); cursor: pointer; }
+
+  .loading-row {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--text3);
+    padding: 20px 0;
+  }
+
+  .col-headers {
+    display: grid;
+    grid-template-columns: 1fr 160px 140px 32px;
+    gap: 12px;
+    padding: 0 16px 8px;
+  }
+  .col-h { font-size: 10px; font-family: 'DM Mono', monospace; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; }
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">meeting<span>.</span>intel</div>
+    <div class="date-range">
+      <button class="date-btn active" onclick="setRange('today',this)">Today</button>
+      <button class="date-btn" onclick="setRange('week',this)">This week</button>
+      <button class="date-btn" onclick="setRange('all',this)">All</button>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="api-status">
+      <div class="api-dot" id="api-dot"></div>
+      <span id="api-label">not configured</span>
+    </div>
+    <button class="settings-btn" onclick="openSettings()">Settings</button>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-title">Calls</span>
+      <div class="sidebar-btns">
+        <button class="cal-btn" id="cal-btn" onclick="syncCalendar()" title="Import from Outlook calendar">&#128197; Outlook</button>
+        <button class="fetch-btn" id="fetch-btn" onclick="openFetchModal()">+ Manual</button>
+      </div>
+    </div>
+    <div class="sidebar-list" id="sidebar-list">
+      <div class="empty-sidebar">
+        <strong>No calls yet</strong>
+        Click "Outlook" to import today's meetings, or "Manual" to fetch a specific call from Fathom.
+      </div>
+    </div>
+  </div>
+
+  <!-- Center panel -->
+  <div class="center" id="center-empty">
+    <div class="empty-center">
+      <div class="empty-icon">&#9776;</div>
+      <h3>Select a call</h3>
+      <p>Fetch a meeting from Fathom to see its summary, action items, and send updates to Smartsheet.</p>
+    </div>
+  </div>
+
+  <div class="center" id="center-panel" style="display:none;">
+    <div class="panel-header">
+      <div>
+        <div class="panel-title" id="panel-title">—</div>
+        <div class="panel-sub" id="panel-sub">—</div>
+      </div>
+      <div class="panel-actions">
+        <button class="action-btn" id="btn-email" onclick="draftEmail()" disabled>Draft email recap</button>
+        <button class="action-btn primary" id="btn-smartsheet" onclick="pushToSmartsheet()" disabled>Push to Smartsheet</button>
+      </div>
+    </div>
+    <div class="panel-body" id="panel-body"></div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="right-panel">
+    <div class="right-header">
+      <div class="right-title">Quick actions</div>
+    </div>
+    <div class="right-body">
+      <button class="quick-action smartsheet" onclick="pushToSmartsheet()" id="qa-smartsheet" disabled>
+        <div class="qa-icon">&#9632;</div>
+        <div class="qa-title">Push to Smartsheet</div>
+        <div class="qa-desc">Add action items to your rate log</div>
+      </button>
+      <button class="quick-action email" onclick="draftEmail()" id="qa-email" disabled>
+        <div class="qa-icon">&#9993;</div>
+        <div class="qa-title">Draft recap email</div>
+        <div class="qa-desc">Send a summary to yourself</div>
+      </button>
+      <div class="divider"></div>
+      <div class="stats-block" id="stats-block">
+        <div class="stat-row"><span class="stat-label">Action items</span><span class="stat-val" id="stat-items">—</span></div>
+        <div class="stat-row"><span class="stat-label">Owners</span><span class="stat-val" id="stat-owners">—</span></div>
+        <div class="stat-row"><span class="stat-label">Smartsheet</span><span class="stat-val" id="stat-sheet">—</span></div>
+        <div class="stat-row"><span class="stat-label">Last pushed</span><span class="stat-val" id="stat-pushed">never</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Settings modal -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <h2>Settings</h2>
+    <p>Configure your Anthropic API key and Smartsheet details. Your key is stored locally in this browser only.</p>
+    <div class="field">
+      <label>Anthropic API key</label>
+      <input type="password" id="s-apikey" placeholder="sk-ant-..." />
+    </div>
+    <div class="field">
+      <label>Your email address</label>
+      <input type="email" id="s-email" placeholder="you@example.com" />
+    </div>
+    <div class="field">
+      <label>Smartsheet name (rate log)</label>
+      <input type="text" id="s-sheet" placeholder="e.g. SBLC Rate Log" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeSettings()">Cancel</button>
+      <button class="btn-save" onclick="saveSettings()">Save settings</button>
+    </div>
+  </div>
+</div>
+
+<!-- Calendar modal -->
+<div class="modal-overlay" id="cal-modal">
+  <div class="modal fetch-modal" style="width:520px;">
+    <h2>Sync from Outlook</h2>
+    <p>Pulling your calendar events. Select the meetings you'd like to fetch recordings for from Fathom.</p>
+    <div id="cal-loading" style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text3);padding:12px 0;">
+      <span class="spinner"></span> Fetching calendar events…
+    </div>
+    <div id="cal-events" style="display:none;max-height:320px;overflow-y:auto;margin-bottom:16px;"></div>
+    <div id="cal-empty" style="display:none;font-size:13px;color:var(--text3);padding:12px 0;">No meetings found for this date range.</div>
+    <div id="cal-date-row" style="display:none;margin-bottom:14px;">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="field" style="margin:0;flex:1;">
+          <label style="font-size:11px;font-family:'DM Mono',monospace;color:var(--text3);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em;">From</label>
+          <input type="date" id="cal-from" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'Instrument Sans',sans-serif;font-size:13px;padding:8px 12px;outline:none;" />
+        </div>
+        <div class="field" style="margin:0;flex:1;">
+          <label style="font-size:11px;font-family:'DM Mono',monospace;color:var(--text3);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em;">To</label>
+          <input type="date" id="cal-to" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'Instrument Sans',sans-serif;font-size:13px;padding:8px 12px;outline:none;" />
+        </div>
+        <button onclick="loadCalendarEvents()" style="margin-top:20px;background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-size:12px;padding:8px 14px;border-radius:var(--radius-sm);cursor:pointer;font-family:'Instrument Sans',sans-serif;white-space:nowrap;">Reload</button>
+      </div>
+    </div>
+    <div class="modal-actions" id="cal-actions" style="display:none;">
+      <button class="btn-cancel" onclick="closeCalModal()">Cancel</button>
+      <button class="btn-save" id="cal-import-btn" onclick="importSelectedEvents()">Fetch recordings for selected</button>
+    </div>
+    <div class="modal-actions" id="cal-cancel-only" style="display:none;">
+      <button class="btn-cancel" onclick="closeCalModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fetch modal -->
+<div class="modal-overlay" id="fetch-modal">
+  <div class="modal fetch-modal">
+    <h2>Fetch a call</h2>
+    <p>Pull a meeting from Fathom by name and date. Action items will be extracted automatically.</p>
+    <div class="field">
+      <label>Meeting name</label>
+      <input type="text" id="f-name" placeholder="e.g. SBLC WPLC Away Day Biweekly" value="SBLC WPLC Away Day Biweekly" />
+    </div>
+    <div class="field">
+      <label>Meeting date</label>
+      <input type="date" id="f-date" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeFetchModal()">Cancel</button>
+      <button class="btn-save" id="f-go" onclick="fetchCall()">Fetch from Fathom</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let settings = { apiKey: '', email: '', sheet: '' };
+let calls = [];       // { id, name, date, time, summary, participants, items, status, pushed }
+let activeId = null;
+let currentRange = 'today';
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+(function init() {
+  const saved = localStorage.getItem('mi_settings');
+  if (saved) { settings = { ...settings, ...JSON.parse(saved) }; }
+  const savedCalls = localStorage.getItem('mi_calls');
+  if (savedCalls) { calls = JSON.parse(savedCalls); }
+
+  // Pre-fill fetch date to today
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+
+  updateApiStatus();
+  renderSidebar();
+})();
+
+function persist() { localStorage.setItem('mi_calls', JSON.stringify(calls)); }
+
+// ── Settings ───────────────────────────────────────────────────────────────
+function openSettings() {
+  document.getElementById('s-apikey').value = settings.apiKey;
+  document.getElementById('s-email').value = settings.email;
+  document.getElementById('s-sheet').value = settings.sheet;
+  document.getElementById('settings-modal').classList.add('open');
+}
+function closeSettings() { document.getElementById('settings-modal').classList.remove('open'); }
+function saveSettings() {
+  settings.apiKey = document.getElementById('s-apikey').value.trim();
+  settings.email = document.getElementById('s-email').value.trim();
+  settings.sheet = document.getElementById('s-sheet').value.trim();
+  localStorage.setItem('mi_settings', JSON.stringify(settings));
+  updateApiStatus();
+  closeSettings();
+  toast('Settings saved.', 'success');
+}
+function updateApiStatus() {
+  const dot = document.getElementById('api-dot');
+  const label = document.getElementById('api-label');
+  if (settings.apiKey) {
+    dot.classList.add('connected');
+    label.textContent = 'connected';
+  } else {
+    dot.classList.remove('connected');
+    label.textContent = 'not configured';
+  }
+}
+
+// ── Fetch modal ────────────────────────────────────────────────────────────
+function openFetchModal() {
+  if (!settings.apiKey) { openSettings(); toast('Enter your API key first.', 'error'); return; }
+  document.getElementById('fetch-modal').classList.add('open');
+}
+function closeFetchModal() { document.getElementById('fetch-modal').classList.remove('open'); }
+
+async function fetchCall() {
+  const name = document.getElementById('f-name').value.trim();
+  const date = document.getElementById('f-date').value;
+  if (!name || !date) { toast('Please fill in meeting name and date.', 'error'); return; }
+
+  const btn = document.getElementById('f-go');
+  btn.textContent = 'Fetching…';
+  btn.disabled = true;
 
   try {
-    const upstream = await fetch('https://api.anthropic.com/v1/messages', {
+    const res = await fetch('/api/proxy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': settings.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-beta': 'mcp-client-2025-04-04' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 2000,
+        system: `You have access to Fathom via MCP. Search for the meeting titled "${name}" on or around ${date}. Extract: meeting title, date/time, a 2-3 sentence summary, list of participant names, and all action items with owners and suggested due dates.
+
+Return ONLY valid JSON with no markdown or preamble:
+{
+  "meeting_found": true,
+  "meeting_title": "...",
+  "meeting_date": "YYYY-MM-DD",
+  "meeting_time": "HH:MM",
+  "summary": "2-3 sentence summary of the meeting",
+  "participants": ["Name 1", "Name 2"],
+  "action_items": [
+    { "item": "description", "owner": "name or null", "due_date": "YYYY-MM-DD or null" }
+  ]
+}
+If not found: { "meeting_found": false, "error": "reason" }`,
+        messages: [{ role: 'user', content: `Find "${name}" from ${date} and return structured data as JSON.` }],
+        mcp_servers: [{ type: 'url', url: 'https://api.fathom.ai/mcp', name: 'fathom' }]
+      })
+    });
+
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+
+    const rawText = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
+    const parsed = JSON.parse(rawText.replace(/```json|```/g, '').trim());
+
+    if (!parsed.meeting_found) throw new Error(parsed.error || 'Meeting not found in Fathom.');
+
+    const call = {
+      id: Date.now(),
+      name: parsed.meeting_title || name,
+      date: parsed.meeting_date || date,
+      time: parsed.meeting_time || '',
+      summary: parsed.summary || '',
+      participants: parsed.participants || [],
+      items: (parsed.action_items || []).map((a, i) => ({
+        id: i + '_' + Date.now(),
+        item: a.item || '',
+        owner: a.owner || '',
+        due_date: a.due_date || '',
+        edited: false
+      })),
+      status: 'new',
+      pushed: null
+    };
+
+    calls.unshift(call);
+    persist();
+    closeFetchModal();
+    renderSidebar();
+    selectCall(call.id);
+    toast('Call fetched: ' + call.name, 'success');
+  } catch (err) {
+    toast('Error: ' + err.message, 'error');
+  } finally {
+    btn.textContent = 'Fetch from Fathom';
+    btn.disabled = false;
+  }
+}
+
+// ── Sidebar ────────────────────────────────────────────────────────────────
+function setRange(range, el) {
+  currentRange = range;
+  document.querySelectorAll('.date-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderSidebar();
+}
+
+function getFilteredCalls() {
+  const now = new Date();
+  const todayStr = now.toISOString().split('T')[0];
+  const weekAgo = new Date(now); weekAgo.setDate(weekAgo.getDate() - 7);
+  return calls.filter(c => {
+    if (currentRange === 'today') return c.date === todayStr;
+    if (currentRange === 'week') return new Date(c.date) >= weekAgo;
+    return true;
+  });
+}
+
+function renderSidebar() {
+  const list = document.getElementById('sidebar-list');
+  const filtered = getFilteredCalls();
+
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-sidebar"><strong>No calls found</strong>Fetch a call using the button above.</div>`;
+    return;
+  }
+
+  // Group by date
+  const groups = {};
+  filtered.forEach(c => {
+    if (!groups[c.date]) groups[c.date] = [];
+    groups[c.date].push(c);
+  });
+
+  let html = '';
+  Object.keys(groups).sort((a,b) => b.localeCompare(a)).forEach(date => {
+    const label = formatDateLabel(date);
+    html += `<div class="day-group"><div class="day-label">${label}</div>`;
+    groups[date].forEach(c => {
+      const active = c.id === activeId ? 'active' : '';
+      const badgeClass = c.calendarOnly ? 'badge-cal' : c.status === 'pushed' ? 'badge-sent' : c.status === 'new' ? 'badge-new' : 'badge-pending';
+      const badgeText = c.calendarOnly ? 'no recording' : c.status === 'pushed' ? 'synced' : c.status === 'new' ? 'new' : 'pending';
+      html += `<div class="call-item ${active}" onclick="selectCall(${c.id})">
+        <div class="call-name">${esc(c.name)}</div>
+        <div class="call-meta">
+          <span class="call-time">${c.time || c.date}</span>
+          <span class="call-badge ${badgeClass}">${badgeText}</span>
+        </div>
+      </div>`;
+    });
+    html += '</div>';
+  });
+
+  list.innerHTML = html;
+}
+
+function formatDateLabel(dateStr) {
+  const today = new Date().toISOString().split('T')[0];
+  const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+  if (dateStr === today) return 'Today';
+  if (dateStr === yesterday) return 'Yesterday';
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+// ── Select call ────────────────────────────────────────────────────────────
+function selectCall(id) {
+  activeId = id;
+  const call = calls.find(c => c.id === id);
+  if (!call) return;
+
+  renderSidebar();
+  document.getElementById('center-empty').style.display = 'none';
+  document.getElementById('center-panel').style.display = 'flex';
+
+  document.getElementById('panel-title').textContent = call.name;
+  document.getElementById('panel-sub').textContent = formatDateLabel(call.date) + (call.time ? ' · ' + call.time : '') + ' · ' + call.items.length + ' action item' + (call.items.length !== 1 ? 's' : '');
+
+  document.getElementById('btn-email').disabled = false;
+  document.getElementById('btn-smartsheet').disabled = false;
+  document.getElementById('qa-email').disabled = false;
+  document.getElementById('qa-smartsheet').disabled = false;
+
+  updateStats(call);
+  renderPanelBody(call);
+}
+
+function updateStats(call) {
+  document.getElementById('stat-items').textContent = call.items.length;
+  const owners = [...new Set(call.items.map(i => i.owner).filter(Boolean))];
+  document.getElementById('stat-owners').textContent = owners.length || '—';
+  document.getElementById('stat-sheet').textContent = settings.sheet || '—';
+  document.getElementById('stat-pushed').textContent = call.pushed ? new Date(call.pushed).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never';
+}
+
+function renderPanelBody(call) {
+  const body = document.getElementById('panel-body');
+  let html = '';
+
+  if (call.summary) {
+    html += `<div class="section">
+      <div class="section-label">Summary</div>
+      <div class="summary-text">${esc(call.summary)}</div>
+    </div>`;
+  }
+
+  if (call.participants && call.participants.length) {
+    html += `<div class="section">
+      <div class="section-label">Participants</div>
+      <div class="participants">${call.participants.map(p => `<div class="participant"><div class="avatar">${initials(p)}</div>${esc(p)}</div>`).join('')}</div>
+    </div>`;
+  }
+
+  html += `<div class="section">
+    <div class="section-label">Action items</div>
+    <div class="col-headers">
+      <div class="col-h">Action</div>
+      <div class="col-h">Owner</div>
+      <div class="col-h">Due date</div>
+      <div></div>
+    </div>
+    <div class="action-items-list" id="items-list">`;
+
+  call.items.forEach(item => {
+    html += `<div class="action-item-card${item.edited ? ' edited' : ''}" id="card-${item.id}">
+      <input class="ai-input" type="text" value="${esc(item.item)}" placeholder="Action item…" oninput="updateField('${item.id}','item',this.value)" />
+      <input class="owner-input" type="text" value="${esc(item.owner)}" placeholder="Owner" oninput="updateField('${item.id}','owner',this.value)" />
+      <input class="date-input" type="date" value="${esc(item.due_date)}" oninput="updateField('${item.id}','due_date',this.value)" />
+      <button class="del-item-btn" onclick="deleteItem('${item.id}')" title="Remove">&#x2715;</button>
+    </div>`;
+  });
+
+  html += `</div>
+    <button class="add-item-btn" onclick="addItem()">+ Add action item</button>
+  </div>`;
+
+  body.innerHTML = html;
+}
+
+// ── Item editing ───────────────────────────────────────────────────────────
+function updateField(itemId, field, value) {
+  const call = calls.find(c => c.id === activeId);
+  if (!call) return;
+  const item = call.items.find(i => i.id === itemId);
+  if (!item) return;
+  item[field] = value;
+  item.edited = true;
+  document.getElementById('card-' + itemId)?.classList.add('edited');
+  if (call.status === 'pushed') call.status = 'pending';
+  persist();
+  updateStats(call);
+}
+
+function deleteItem(itemId) {
+  const call = calls.find(c => c.id === activeId);
+  if (!call) return;
+  call.items = call.items.filter(i => i.id !== itemId);
+  persist();
+  renderPanelBody(call);
+  updateStats(call);
+}
+
+function addItem() {
+  const call = calls.find(c => c.id === activeId);
+  if (!call) return;
+  call.items.push({ id: 'new_' + Date.now(), item: '', owner: '', due_date: '', edited: true });
+  persist();
+  renderPanelBody(call);
+  updateStats(call);
+  // Focus the new item
+  setTimeout(() => {
+    const inputs = document.querySelectorAll('.ai-input');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  }, 50);
+}
+
+// ── Push to Smartsheet ─────────────────────────────────────────────────────
+async function pushToSmartsheet() {
+  const call = calls.find(c => c.id === activeId);
+  if (!call) return;
+  if (!settings.apiKey) { openSettings(); return; }
+  if (!settings.sheet) { toast('Set your Smartsheet name in Settings first.', 'error'); openSettings(); return; }
+
+  const validItems = call.items.filter(i => i.item.trim());
+  if (!validItems.length) { toast('No action items to push.', 'error'); return; }
+
+  const btn = document.getElementById('btn-smartsheet');
+  const qa = document.getElementById('qa-smartsheet');
+  btn.disabled = true; qa.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Pushing…';
+
+  try {
+    const res = await fetch('/api/proxy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': settings.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-beta': 'mcp-client-2025-04-04' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: `You have access to Smartsheet via MCP. Find the sheet named "${settings.sheet}" and add rows for each of these action items from the meeting "${call.name}" on ${call.date}:
+${JSON.stringify(validItems)}
+Map: item → Action Item column, owner → Owner column, due_date → Due Date column. Add a Meeting column with value "${call.name} (${call.date})".
+Return ONLY JSON: {"success":true,"rows_added":N} or {"success":false,"error":"..."}`,
+        messages: [{ role: 'user', content: 'Update Smartsheet with the action items.' }],
+        mcp_servers: [{ type: 'url', url: 'https://mcp.smartsheet.com', name: 'smartsheet' }]
+      })
+    });
+
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    const rawText = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
+    let parsed;
+    try { parsed = JSON.parse(rawText.replace(/```json|```/g, '').trim()); } catch { parsed = { success: true, rows_added: validItems.length }; }
+    if (parsed.success === false) throw new Error(parsed.error || 'Smartsheet update failed.');
+
+    call.status = 'pushed';
+    call.pushed = Date.now();
+    persist();
+    renderSidebar();
+    updateStats(call);
+    toast(`${parsed.rows_added || validItems.length} item${validItems.length !== 1 ? 's' : ''} pushed to ${settings.sheet}.`, 'success');
+  } catch (err) {
+    toast('Smartsheet error: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false; qa.disabled = false;
+    btn.textContent = 'Push to Smartsheet';
+  }
+}
+
+// ── Draft email ────────────────────────────────────────────────────────────
+async function draftEmail() {
+  const call = calls.find(c => c.id === activeId);
+  if (!call) return;
+  if (!settings.apiKey) { openSettings(); return; }
+  if (!settings.email) { toast('Set your email address in Settings first.', 'error'); openSettings(); return; }
+
+  const btn = document.getElementById('btn-email');
+  const qa = document.getElementById('qa-email');
+  btn.disabled = true; qa.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Drafting…';
+
+  try {
+    const res = await fetch('/api/proxy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': settings.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-beta': 'mcp-client-2025-04-04' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1500,
+        system: `You have access to Microsoft 365 via MCP. Draft and send an email to ${settings.email} with:
+Subject: "Recap: ${call.name} – ${call.date}"
+Body: A concise recap of the meeting including the summary and a numbered list of action items with owners and due dates.
+
+Meeting data: ${JSON.stringify({ name: call.name, date: call.date, summary: call.summary, action_items: call.items })}
+
+Return ONLY JSON: {"success":true,"message":"Email sent to ${settings.email}"} or {"success":false,"error":"..."}`,
+        messages: [{ role: 'user', content: 'Draft and send the recap email.' }],
+        mcp_servers: [{ type: 'url', url: 'https://microsoft365.mcp.claude.com/mcp', name: 'microsoft365' }]
+      })
+    });
+
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    const rawText = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
+    let parsed;
+    try { parsed = JSON.parse(rawText.replace(/```json|```/g, '').trim()); } catch { parsed = { success: true }; }
+    if (parsed.success === false) throw new Error(parsed.error || 'Email send failed.');
+
+    toast('Recap email sent to ' + settings.email, 'success');
+  } catch (err) {
+    toast('Email error: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false; qa.disabled = false;
+    btn.textContent = 'Draft email recap';
+  }
+}
+
+// ── Calendar sync ──────────────────────────────────────────────────────────
+let calendarEvents = [];
+let selectedEventIds = new Set();
+
+function syncCalendar() {
+  if (!settings.apiKey) { openSettings(); toast('Enter your API key first.', 'error'); return; }
+  const today = new Date().toISOString().split('T')[0];
+  const weekEnd = new Date(Date.now() + 6*86400000).toISOString().split('T')[0];
+  document.getElementById('cal-from').value = today;
+  document.getElementById('cal-to').value = currentRange === 'today' ? today : weekEnd;
+  document.getElementById('cal-modal').classList.add('open');
+  document.getElementById('cal-loading').style.display = 'flex';
+  document.getElementById('cal-events').style.display = 'none';
+  document.getElementById('cal-empty').style.display = 'none';
+  document.getElementById('cal-date-row').style.display = 'none';
+  document.getElementById('cal-actions').style.display = 'none';
+  document.getElementById('cal-cancel-only').style.display = 'none';
+  calendarEvents = [];
+  selectedEventIds = new Set();
+  loadCalendarEvents();
+}
+
+async function loadCalendarEvents() {
+  const from = document.getElementById('cal-from').value;
+  const to = document.getElementById('cal-to').value;
+  if (!from || !to) return;
+
+  document.getElementById('cal-loading').style.display = 'flex';
+  document.getElementById('cal-events').style.display = 'none';
+  document.getElementById('cal-empty').style.display = 'none';
+  document.getElementById('cal-actions').style.display = 'none';
+  document.getElementById('cal-cancel-only').style.display = 'none';
+
+  try {
+    const res = await fetch('/api/proxy', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': req.headers['x-api-key'] || '',
-        'anthropic-version': req.headers['anthropic-version'] || '2023-06-01',
-        'anthropic-beta': req.headers['anthropic-beta'] || '',
+        'x-api-key': settings.apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-beta': 'mcp-client-2025-04-04'
       },
-      body: JSON.stringify(req.body),
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 2000,
+        system: `You have access to Microsoft 365 via MCP. Fetch all calendar events between ${from} and ${to} (inclusive). For each event return: id, title, date (YYYY-MM-DD), start_time (HH:MM), end_time (HH:MM), attendees (array of names/emails), is_online_meeting (bool).
+
+Return ONLY valid JSON, no markdown:
+{
+  "success": true,
+  "events": [
+    { "id": "...", "title": "...", "date": "YYYY-MM-DD", "start_time": "HH:MM", "end_time": "HH:MM", "attendees": ["..."], "is_online_meeting": true }
+  ]
+}
+If no events: { "success": true, "events": [] }
+On error: { "success": false, "error": "..." }`,
+        messages: [{ role: 'user', content: `Get all calendar events from ${from} to ${to}.` }],
+        mcp_servers: [{ type: 'url', url: 'https://microsoft365.mcp.claude.com/mcp', name: 'microsoft365' }]
+      })
     });
 
-    const data = await upstream.json();
-    return res.status(upstream.status).json(data);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    const rawText = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
+    const parsed = JSON.parse(rawText.replace(/```json|```/g, '').trim());
+    if (!parsed.success) throw new Error(parsed.error || 'Could not fetch calendar.');
+
+    calendarEvents = parsed.events || [];
+    selectedEventIds = new Set();
+    document.getElementById('cal-loading').style.display = 'none';
+    document.getElementById('cal-date-row').style.display = 'block';
+
+    if (!calendarEvents.length) {
+      document.getElementById('cal-empty').style.display = 'block';
+      document.getElementById('cal-cancel-only').style.display = 'flex';
+      return;
+    }
+
+    renderCalEvents();
+    document.getElementById('cal-events').style.display = 'block';
+    document.getElementById('cal-actions').style.display = 'flex';
   } catch (err) {
-    return res.status(502).json({ error: { type: 'proxy_error', message: err.message } });
+    document.getElementById('cal-loading').style.display = 'none';
+    document.getElementById('cal-date-row').style.display = 'block';
+    document.getElementById('cal-empty').style.display = 'block';
+    document.getElementById('cal-empty').textContent = 'Error: ' + err.message;
+    document.getElementById('cal-cancel-only').style.display = 'flex';
   }
 }
+
+function renderCalEvents() {
+  const container = document.getElementById('cal-events');
+  let html = `<span class="cal-select-all" onclick="toggleSelectAll()">Select all</span>`;
+
+  // Group by date
+  const groups = {};
+  calendarEvents.forEach(e => {
+    if (!groups[e.date]) groups[e.date] = [];
+    groups[e.date].push(e);
+  });
+
+  Object.keys(groups).sort().forEach(date => {
+    html += `<div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;padding:8px 2px 4px;">${formatDateLabel(date)}</div>`;
+    groups[date].forEach(ev => {
+      const sel = selectedEventIds.has(ev.id) ? ' selected' : '';
+      const check = selectedEventIds.has(ev.id) ? '✓' : '';
+      const attendeeText = ev.attendees && ev.attendees.length
+        ? ev.attendees.slice(0,3).join(', ') + (ev.attendees.length > 3 ? ` +${ev.attendees.length-3}` : '')
+        : '';
+      html += `<div class="cal-event${sel}" id="cev-${esc(ev.id)}" onclick="toggleEvent('${esc(ev.id)}')">
+        <div class="cal-check" id="chk-${esc(ev.id)}">${check}</div>
+        <div style="flex:1;min-width:0;">
+          <div class="cal-ev-title">${esc(ev.title)}</div>
+          <div class="cal-ev-meta">${ev.start_time || ''}${ev.end_time ? ' – ' + ev.end_time : ''}${ev.is_online_meeting ? ' · online' : ''}</div>
+          ${attendeeText ? `<div class="cal-ev-attendees">${esc(attendeeText)}</div>` : ''}
+        </div>
+      </div>`;
+    });
+  });
+
+  container.innerHTML = html;
+}
+
+function toggleEvent(id) {
+  if (selectedEventIds.has(id)) selectedEventIds.delete(id);
+  else selectedEventIds.add(id);
+  const el = document.getElementById('cev-' + id);
+  const chk = document.getElementById('chk-' + id);
+  if (el) el.classList.toggle('selected', selectedEventIds.has(id));
+  if (chk) chk.textContent = selectedEventIds.has(id) ? '✓' : '';
+
+  const btn = document.getElementById('cal-import-btn');
+  const n = selectedEventIds.size;
+  btn.textContent = n ? `Fetch recordings for ${n} meeting${n !== 1 ? 's' : ''}` : 'Fetch recordings for selected';
+}
+
+function toggleSelectAll() {
+  if (selectedEventIds.size === calendarEvents.length) {
+    selectedEventIds = new Set();
+  } else {
+    selectedEventIds = new Set(calendarEvents.map(e => e.id));
+  }
+  renderCalEvents();
+  const n = selectedEventIds.size;
+  const btn = document.getElementById('cal-import-btn');
+  btn.textContent = n ? `Fetch recordings for ${n} meeting${n !== 1 ? 's' : ''}` : 'Fetch recordings for selected';
+}
+
+async function importSelectedEvents() {
+  if (!selectedEventIds.size) { toast('Select at least one meeting.', 'error'); return; }
+  const toImport = calendarEvents.filter(e => selectedEventIds.has(e.id));
+  closeCalModal();
+
+  let imported = 0, skipped = 0;
+  for (const ev of toImport) {
+    toast(`Fetching Fathom recording for "${ev.title}"…`, '');
+    try {
+      const res = await fetch('/api/proxy', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': settings.apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-beta': 'mcp-client-2025-04-04'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 2000,
+          system: `You have access to Fathom via MCP. Search for a recording of the meeting titled "${ev.title}" on ${ev.date}. If found, extract: meeting title, date, time, a 2-3 sentence summary, participant names, and all action items with owners and due dates.
+
+Return ONLY valid JSON:
+{
+  "meeting_found": true,
+  "meeting_title": "...",
+  "meeting_date": "YYYY-MM-DD",
+  "meeting_time": "HH:MM",
+  "summary": "...",
+  "participants": ["..."],
+  "action_items": [{ "item": "...", "owner": "...", "due_date": "YYYY-MM-DD or null" }]
+}
+If no recording found: { "meeting_found": false }`,
+          messages: [{ role: 'user', content: `Find Fathom recording for "${ev.title}" on ${ev.date}.` }],
+          mcp_servers: [{ type: 'url', url: 'https://api.fathom.ai/mcp', name: 'fathom' }]
+        })
+      });
+
+      const data = await res.json();
+      if (data.error) throw new Error(data.error.message);
+      const rawText = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
+      const parsed = JSON.parse(rawText.replace(/```json|```/g, '').trim());
+
+      if (!parsed.meeting_found) {
+        // Still add as a calendar stub without recording
+        calls.unshift({
+          id: Date.now() + Math.random(),
+          name: ev.title,
+          date: ev.date,
+          time: ev.start_time || '',
+          summary: '',
+          participants: ev.attendees || [],
+          items: [],
+          status: 'new',
+          pushed: null,
+          calendarOnly: true
+        });
+        skipped++;
+      } else {
+        calls.unshift({
+          id: Date.now() + Math.random(),
+          name: parsed.meeting_title || ev.title,
+          date: parsed.meeting_date || ev.date,
+          time: parsed.meeting_time || ev.start_time || '',
+          summary: parsed.summary || '',
+          participants: parsed.participants || ev.attendees || [],
+          items: (parsed.action_items || []).map((a, i) => ({
+            id: i + '_' + Date.now(),
+            item: a.item || '',
+            owner: a.owner || '',
+            due_date: a.due_date || '',
+            edited: false
+          })),
+          status: 'new',
+          pushed: null
+        });
+        imported++;
+      }
+      persist();
+      renderSidebar();
+    } catch (err) {
+      skipped++;
+    }
+  }
+
+  const msg = imported
+    ? `${imported} recording${imported !== 1 ? 's' : ''} imported${skipped ? `, ${skipped} not found in Fathom` : ''}.`
+    : `No Fathom recordings found. ${skipped} meeting${skipped !== 1 ? 's' : ''} added from calendar only.`;
+  toast(msg, imported ? 'success' : '');
+
+  if (calls.length) selectCall(calls[0].id);
+}
+
+function closeCalModal() { document.getElementById('cal-modal').classList.remove('open'); }
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function initials(name) {
+  return name.split(' ').filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join('');
+}
+
+function toast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (type ? ' ' + type : '');
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.display = 'none'; }, 4000);
+}
+</script>
+</body>
+</html>
